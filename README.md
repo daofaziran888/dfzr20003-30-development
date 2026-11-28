@@ -77,5 +77,39 @@ npm run dev
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
 
+## 经费分项对账
+
+资助经费页和传承评估页共用 `ReconcilePanel.vue`，后端实现在
+`app/services/reconcile.py`、`app/routers/reconcile.py`，示例数据在
+`app/reconcile_seed.py`。它把分季费用票据合并成可供传承评估认领的
+评审对账批次，补齐「经费只能导出申请记录」的缺口。
+
+关键规则：
+
+- 批次生成时冻结票据明细快照；之后票据再补录，旧批次凭 `batch_no`
+  重新导出与明细复算的合计、票据集合都不变。
+- 实付与未取得支付确认的承诺款分栏，承诺款不计入实付合计；票据未收齐
+  的金额单列待补。
+- 一张确认票据在同一评估周期（费用季度）内只能计入一次实际支出，
+  补评周期沿用原季票据，不能重复计入。
+- 签认时同时提交补票请求：批次内未形成实付的承诺票据、未收齐票据会
+  自动保留补审位置，也可为原季迟到票据手动补票；请求挂到承接的后续
+  评估周期（如二季度补评），补票并入新批次后自动转为已补审。
+
+主要接口：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/reconcile/cycles` | 评估周期及季度票据汇总 |
+| GET | `/api/reconcile/cycles/{id}/receipts` | 单周期票据、批批次与待补事项 |
+| GET | `/api/reconcile/cycles/{id}/export` | 导出原季实际票据（实付/承诺/待补分栏） |
+| POST | `/api/reconcile/batches` | 合并票据生成评审对账批次（冻结快照） |
+| GET | `/api/reconcile/batches/{no}` | 批次明细 |
+| GET | `/api/reconcile/batches/{no}/export` | 凭旧编号重新导出合计与票据集合 |
+| GET | `/api/reconcile/batches/{no}/recalculate` | 从明细复算历史金额并校验一致性 |
+| POST | `/api/reconcile/batches/{no}/sign` | 传承评估签认，同时提交补票请求 |
+| GET | `/api/reconcile/supplements` | 待补/已补审事项 |
+
+
 领域：应用开发
 子方向：web前端

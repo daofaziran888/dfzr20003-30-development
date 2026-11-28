@@ -95,6 +95,12 @@
       <span v-if="crossRefInfo" class="cross-ref-info">{{ crossRefInfo }}</span>
     </footer>
 
+    <ReconcilePanel
+      v-if="reconcileMode"
+      :mode="reconcileMode"
+      :module-key="meta.key"
+    />
+
     <!-- 跨模块传承链面板 -->
     <aside v-if="showHeritagePanel" class="heritage-panel" data-testid="heritage-panel">
       <div class="panel-head">
@@ -132,6 +138,7 @@ import {
 } from '@/api/backend-service'
 import { fetchJson } from '@/api/client'
 import type { EntryRow } from '@/data/types'
+import ReconcilePanel from '@/views/ReconcilePanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -140,6 +147,12 @@ const total = ref(0)
 const errorMessage = ref('')
 const filters = ref<Record<string, string>>({})
 const filterFields = meta.fields.slice(0, 3)
+// 资助经费侧负责合并票据生成对账批次；传承评估侧负责签认与补票。
+const reconcileMode = computed<'grant' | 'evaluation' | null>(() => {
+  if (meta.key === 'grant_fund') return 'grant'
+  if (meta.key === 'evaluation') return 'evaluation'
+  return null
+})
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
